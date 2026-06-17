@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片压缩工具 - Image Compressor</title>
+    <style>
+        :root {
+            --green-50: #ecfdf5; --green-100: #d1fae5; --green-200: #a7f3d0; --green-300: #6ee7b7;
+            --green-400: #34d399; --green-500: #10b981; --green-600: #059669; --green-700: #047857;
+            --surface: #fff; --bg: #f8fafc; --text: #1e293b; --text-2: #475569; --text-muted: #94a3b8;
+            --border: #e2e8f0; --danger: #ef4444; --radius: 12px; --radius-sm: 8px;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07);
+            --shadow-lg: 0 10px 25px -5px rgba(0,0,0,0.08);
+            --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(180deg, #f0fdf4 0%, #f8fafc 30%, #f8fafc 100%);
+            color: var(--text); min-height: 100vh; line-height: 1.6;
+        }
+        /* Header */
+        .header {
+            background: rgba(255,255,255,0.92); border-bottom: 1px solid var(--border);
+            padding: 14px 0; position: sticky; top: 0; z-index: 100; backdrop-filter: blur(12px);
+        }
+        .header-inner {
+            max-width: 1100px; margin: 0 auto; padding: 0 24px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .logo { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
+        .logo-icon {
+            width: 40px; height: 40px; background: linear-gradient(135deg, var(--green-500), var(--green-600));
+            border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 12px rgba(16,185,129,0.3);
+        }
+        .logo-icon svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; }
+        .logo-text h1 { font-size: 18px; font-weight: 700; }
+        .logo-text span { font-size: 11px; color: var(--text-muted); }
+        .badge { font-size: 11px; padding: 3px 10px; background: var(--green-100); color: var(--green-700); border-radius: 20px; font-weight: 600; }
+        /* Container */
+        .container { max-width: 1100px; margin: 0 auto; padding: 24px 24px 60px; }
+        /* Upload Zone */
+        .upload-zone {
+            border: 2px dashed var(--green-300); border-radius: 16px; padding: 40px 28px;
+            text-align: center; cursor: pointer; transition: all var(--transition);
+            background: var(--surface); position: relative; overflow: hidden; margin-bottom: 20px;
+        }
+        .upload-zone:hover, .upload-zone.drag-over {
+            border-color: var(--green-500); background: var(--green-50); transform: translateY(-1px); box-shadow: var(--shadow-lg);
+        }
+        .upload-zone.drag-over { border-style: solid; }
+        .upload-icon {
+            width: 60px; height: 60px; margin: 0 auto 14px; background: var(--green-100);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        }
+        .upload-icon svg { width: 30px; height: 30px; color: var(--green-600); }
+        .upload-zone h3 { font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+        .upload-zone p { font-size: 13px; color: var(--text-muted); }
+        .upload-zone .formats { font-size: 11px; color: var(--text-muted); margin-top: 8px; padding: 3px 10px; background: var(--bg); border-radius: 20px; display: inline-block; }
+        /* Settings Bar */
+        .settings-bar {
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 18px 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap;
+            gap: 16px; align-items: flex-end; box-shadow: var(--shadow-sm);
+        }
+        .setting-group { display: flex; flex-direction: column; gap: 5px; }
+        .setting-group label { font-size: 11px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.5px; }
+        .quality-slider-row { display: flex; align-items: center; gap: 10px; }
+        .quality-slider-row input[type="range"] {
+            -webkit-appearance: none; width: 140px; height: 6px; border-radius: 3px;
+            background: linear-gradient(to right, var(--green-300), var(--green-600)); outline: none;
+        }
+        .quality-slider-row input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+            background: #fff; border: 2px solid var(--green-500); cursor: pointer; box-shadow: var(--shadow-sm);
+        }
+        .quality-value { font-weight: 700; font-size: 15px; color: var(--green-700); min-width: 36px; }
+        .format-pills { display: flex; gap: 3px; background: var(--bg); border-radius: var(--radius-sm); padding: 2px; }
+        .format-pill {
+            padding: 6px 12px; border: none; background: transparent; border-radius: 6px;
+            cursor: pointer; font-size: 12px; font-weight: 500; color: var(--text-2);
+            transition: all var(--transition); font-family: inherit; white-space: nowrap;
+        }
+        .format-pill:hover { color: var(--green-700); }
+        .format-pill.active { background: #fff; color: var(--green-700); box-shadow: var(--shadow-sm); font-weight: 600; }
+        .format-pill:disabled { opacity: 0.4; cursor: not-allowed; }
+        /* Buttons */
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; font-size: 13px;
+            font-weight: 600; border: none; border-radius: var(--radius-sm); cursor: pointer;
+            transition: all var(--transition); font-family: inherit; white-space: nowrap;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+        .btn-primary { background: linear-gradient(135deg, var(--green-500), var(--green-600)); color: #fff; box-shadow: 0 4px 12px rgba(16,185,129,0.3); }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16,185,129,0.4); }
+        .btn-secondary { background: var(--surface); color: var(--text-2); border: 1px solid var(--border); }
+        .btn-secondary:hover:not(:disabled) { background: var(--bg); }
+        .btn-outline { background: transparent; color: var(--green-600); border: 1px solid var(--green-300); }
+        .btn-outline:hover:not(:disabled) { background: var(--green-50); }
+        .btn-sm { padding: 5px 10px; font-size: 11px; }
+        .btn-lg { padding: 12px 24px; font-size: 15px; }
+        .btn .spinner { display: none; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; }
+        .btn.loading .spinner { display: inline-block; }
+        .btn.loading { pointer-events: none; opacity: 0.8; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        /* File Grid */
+        .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .file-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            overflow: hidden; transition: all var(--transition); box-shadow: var(--shadow-sm);
+        }
+        .file-card-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--bg);
+        }
+        .file-card-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
+        .file-card-remove {
+            width: 26px; height: 26px; border: none; background: transparent; color: var(--text-muted);
+            cursor: pointer; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+        }
+        .file-card-remove:hover { background: #fef2f2; color: var(--danger); }
+        .file-card-preview { background: var(--bg); min-height: 140px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .file-card-preview img { max-width: 100%; max-height: 180px; object-fit: contain; }
+        .comparison-view { display: grid; grid-template-columns: 1fr 1fr; }
+        .comparison-pane { padding: 10px; text-align: center; border-right: 1px solid var(--border); background: var(--bg); }
+        .comparison-pane:last-child { border-right: none; background: #f0fdf4; }
+        .comparison-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 4px; }
+        .comparison-pane:last-child .comparison-label { color: var(--green-600); }
+        .comparison-pane img { max-width: 100%; max-height: 120px; object-fit: contain; border-radius: 4px; }
+        .comparison-stats { margin-top: 4px; font-size: 11px; color: var(--text-2); line-height: 1.4; }
+        .comparison-stats .size { font-weight: 700; font-size: 12px; }
+        .file-card-footer {
+            padding: 8px 12px; border-top: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+        }
+        .compression-badge {
+            display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px;
+            border-radius: 20px; font-size: 11px; font-weight: 700; background: var(--green-100); color: var(--green-700);
+        }
+        .card-status { font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 3px; }
+        .card-loading-overlay {
+            position: absolute; inset: 0; background: rgba(255,255,255,0.7);
+            display: flex; align-items: center; justify-content: center; z-index: 2;
+        }
+        .card-loading-overlay .spinner-lg {
+            width: 28px; height: 28px; border: 3px solid var(--green-200);
+            border-top-color: var(--green-600); border-radius: 50%; animation: spin 0.7s linear infinite;
+        }
+        /* Summary Bar */
+        .summary-bar {
+            background: linear-gradient(135deg, var(--green-50), #ecfdf5);
+            border: 1px solid var(--green-200); border-radius: var(--radius);
+            padding: 18px 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap;
+            align-items: center; justify-content: space-between; gap: 14px; animation: slideUp 0.4s ease-out;
+        }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .summary-stats { display: flex; flex-wrap: wrap; gap: 20px; }
+        .summary-stat { text-align: center; }
+        .summary-stat .value { font-size: 20px; font-weight: 800; color: var(--green-700); }
+        .summary-stat .label { font-size: 10px; color: var(--text-muted); }
+        .summary-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        /* Empty State */
+        .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+        .empty-state svg { width: 56px; height: 56px; color: var(--green-300); margin-bottom: 12px; }
+        .empty-state h4 { font-size: 15px; color: var(--text-2); margin-bottom: 2px; }
+        .empty-state p { font-size: 12px; }
+        /* Toast */
+        .toast-container { position: fixed; top: 16px; right: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+        .toast {
+            padding: 10px 16px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500;
+            pointer-events: auto; box-shadow: var(--shadow-lg);
+            animation: toastIn 0.3s ease-out, toastOut 0.3s 2.7s ease-in forwards; max-width: 360px;
+        }
+        @keyframes toastIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes toastOut { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(40px); } }
+        .toast.success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .toast.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+        .toast.info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+        /* PNG no-quality note */
+        .note {
+            font-size: 10px; color: var(--text-muted); margin-top: 2px;
+            padding: 3px 8px; background: #fffbeb; border-radius: 4px; display: none;
+        }
+        .note.show { display: inline-block; }
+        /* Footer */
+        .footer { text-align: center; padding: 16px; font-size: 11px; color: var(--text-muted); border-top: 1px solid var(--border); margin-top: 30px; }
+        .hidden { display: none !important; }
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header-inner { padding: 0 14px; }
+            .container { padding: 16px 14px 40px; }
+            .upload-zone { padding: 28px 18px; }
+            .settings-bar { flex-direction: column; gap: 12px; padding: 14px; }
+            .quality-slider-row input[type="range"] { width: 100%; }
+            .format-pills { width: 100%; }
+            .format-pill { flex: 1; text-align: center; }
+            .file-grid { grid-template-columns: 1fr; }
+            .summary-bar { flex-direction: column; text-align: center; }
+            .summary-stats { justify-content: center; }
+            .summary-actions { justify-content: center; }
+            .comparison-view { grid-template-columns: 1fr; }
+            .comparison-pane { border-right: none; border-bottom: 1px solid var(--border); }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <div class="header-inner">
+            <a href="#" class="logo">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="8.5" cy="8.5" r="2.5"/><path d="M22 16l-5-5-5 5-4-4-6 6"/></svg>
+                </div>
+                <div class="logo-text"><h1>图片压缩工具</h1><span>纯浏览器端 · 无需上传服务器</span></div>
+            </a>
+            <span class="badge">🔒 图片不会离开你的设备</span>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Upload Zone -->
+        <div class="upload-zone" id="uploadZone">
+            <div class="upload-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+            </div>
+            <h3>拖放图片到此处上传</h3>
+            <p>或者点击此区域选择文件 · 支持 Ctrl+V 粘贴</p>
+            <span class="formats">支持 JPG · PNG · WebP · BMP · TIFF &nbsp;|&nbsp; 大文件可能较慢</span>
+        </div>
+        <input type="file" id="fileInput" multiple accept="image/*" class="hidden">
+
+        <!-- Settings -->
+        <div class="settings-bar" id="settingsBar">
+            <div class="setting-group">
+                <label>压缩质量</label>
+                <div class="quality-slider-row">
+                    <input type="range" id="qualitySlider" min="10" max="100" value="75">
+                    <span class="quality-value" id="qualityValue">75%</span>
+                </div>
+                <span class="note" id="pngNote">⚠ PNG 为无损格式，质量滑块不影响 PNG 输出大小</span>
+            </div>
+            <div class="setting-group">
+                <label>输出格式</label>
+                <div class="format-pills" id="formatSelector">
+                    <button class="format-pill active" data-format="original">保持原格式</button>
+                    <button class="format-pill" data-format="jpeg">JPG</button>
+                    <button class="format-pill" data-format="png">PNG</button>
+                    <button class="format-pill" data-format="webp">WebP</button>
+                </div>
+            </div>
+            <div class="setting-group" style="flex-direction:row;align-items:flex-end;gap:6px;">
+                <button class="btn btn-primary btn-lg" id="btnCompress" disabled>
+                    <span class="spinner"></span> 压缩图片
+                </button>
+                <button class="btn btn-secondary" id="btnClear" style="display:none;">清空</button>
+            </div>
+        </div>
+
+        <!-- File Grid -->
+        <div class="file-grid" id="fileGrid"></div>
+
+        <!-- Empty State -->
+        <div class="empty-state" id="emptyState">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+            </svg>
+            <h4>还没有添加图片</h4>
+            <p>将图片拖放到上方区域，或点击选择文件，甚至 Ctrl+V 粘贴截图</p>
+        </div>
+
+        <!-- Summary -->
+        <div class="summary-bar hidden" id="summaryBar">
+            <div class="summary-stats">
+                <div class="summary-stat"><div class="value" id="sumFiles">0</div><div class="label">已压缩</div></div>
+                <div class="summary-stat"><div class="value" id="sumOriginal">0 KB</div><div class="label">原始大小</div></div>
+                <div class="summary-stat"><div class="value" id="sumCompressed">0 KB</div><div class="label">压缩后</div></div>
+                <div class="summary-stat"><div class="value" id="sumSaved" style="color:#059669;">0 KB</div><div class="label">节省空间</div></div>
+            </div>
+            <div class="summary-actions">
+                <button class="btn btn-primary" id="btnDownloadAll">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    打包下载全部 (ZIP)
+                </button>
+                <button class="btn btn-secondary" id="btnReset">重新开始</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">所有处理在你的浏览器中完成 · 图片不会上传到任何服务器</footer>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- JSZip from CDN for batch ZIP download -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <script>
+    (function() {
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileGrid = document.getElementById('fileGrid');
+        const emptyState = document.getElementById('emptyState');
+        const btnCompress = document.getElementById('btnCompress');
+        const btnClear = document.getElementById('btnClear');
+        const btnDownloadAll = document.getElementById('btnDownloadAll');
+        const btnReset = document.getElementById('btnReset');
+        const summaryBar = document.getElementById('summaryBar');
+        const qualitySlider = document.getElementById('qualitySlider');
+        const qualityValue = document.getElementById('qualityValue');
+        const formatSelector = document.getElementById('formatSelector');
+        const pngNote = document.getElementById('pngNote');
+        const toastContainer = document.getElementById('toastContainer');
+
+        let pendingFiles = [];
+        let results = [];
+        let previewUrls = [];
+        let currentQuality = 75;
+        let currentFormat = 'original';
+        let isCompressing = false;
+
+        function showToast(msg, type) {
+            const t = document.createElement('div');
+            t.className = 'toast ' + type; t.textContent = msg;
+            toastContainer.appendChild(t);
+            setTimeout(() => { if (t.parentNode) t.remove(); }, 3100);
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function escapeHtml(str) {
+            const d = document.createElement('div'); d.textContent = str; return d.innerHTML;
+        }
+
+        // Quality slider
+        qualitySlider.addEventListener('input', () => {
+            currentQuality = parseInt(qualitySlider.value);
+            qualityValue.textContent = currentQuality + '%';
+        });
+
+        // Format selector
+        formatSelector.addEventListener('click', e => {
+            const btn = e.target.closest('.format-pill');
+            if (!btn) return;
+            formatSelector.querySelectorAll('.format-pill').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentFormat = btn.dataset.format;
+            // Show PNG warning
+            if (currentFormat === 'png') {
+                pngNote.classList.add('show');
+            } else {
+                pngNote.classList.remove('show');
+            }
+        });
+
+        // File selection
+        function addFiles(fileList) {
+            const added = [];
+            Array.from(fileList).forEach(file => {
+                if (!file.type.startsWith('image/') && !file.name.match(/\.(tiff?|bmp)$/i)) {
+                    showToast('不支持的文件: ' + file.name, 'error'); return;
+                }
+                if (pendingFiles.some(f => f.name === file.name && f.size === file.size)) {
+                    showToast('文件已存在: ' + file.name, 'info'); return;
+                }
+                pendingFiles.push(file); added.push(file);
+            });
+            if (added.length > 0) { renderCards(); showToast('已添加 ' + added.length + ' 个文件', 'success'); }
+        }
+
+        uploadZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', function() {
+            if (this.files.length > 0) { addFiles(this.files); this.value = ''; }
+        });
+
+        uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+        uploadZone.addEventListener('dragleave', e => { e.preventDefault(); uploadZone.classList.remove('drag-over'); });
+        uploadZone.addEventListener('drop', e => {
+            e.preventDefault(); uploadZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length > 0) addFiles(e.dataTransfer.files);
+        });
+
+        document.addEventListener('paste', e => {
+            const imgs = [];
+            for (const item of e.clipboardData.items) {
+                if (item.type.startsWith('image/')) { const f = item.getAsFile(); if (f) imgs.push(f); }
+            }
+            if (imgs.length > 0) { e.preventDefault(); addFiles(imgs); }
+        });
+
+        // Render cards
+        function renderCards() {
+            previewUrls.forEach(u => URL.revokeObjectURL(u));
+            previewUrls = []; fileGrid.innerHTML = '';
+
+            if (pendingFiles.length === 0) {
+                emptyState.classList.remove('hidden'); btnCompress.disabled = true; btnClear.style.display = 'none';
+                return;
+            }
+            emptyState.classList.add('hidden'); btnCompress.disabled = false; btnClear.style.display = 'inline-flex';
+
+            pendingFiles.forEach((file, i) => {
+                const url = URL.createObjectURL(file); previewUrls.push(url);
+                const card = document.createElement('div');
+                card.className = 'file-card'; card.dataset.index = i;
+                card.innerHTML = `
+                    <div class="file-card-header">
+                        <span class="file-card-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
+                        <button class="file-card-remove" data-action="remove" title="移除">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                    <div class="file-card-preview" style="position:relative;"><img src="${url}" alt="${escapeHtml(file.name)}"></div>
+                    <div class="file-card-footer">
+                        <span class="card-status">📄 ${formatBytes(file.size)}</span>
+                        <span class="card-status">等待压缩</span>
+                    </div>`;
+                fileGrid.appendChild(card);
+            });
+
+            fileGrid.addEventListener('click', e => {
+                const rm = e.target.closest('[data-action="remove"]');
+                if (!rm) return;
+                const idx = parseInt(rm.closest('.file-card').dataset.index);
+                if (!isNaN(idx) && idx < pendingFiles.length) {
+                    pendingFiles.splice(idx, 1);
+                    if (previewUrls[idx]) { URL.revokeObjectURL(previewUrls[idx]); previewUrls.splice(idx, 1); }
+                    results = []; summaryBar.classList.add('hidden'); renderCards();
+                }
+            });
+        }
+
+        // Compress (Canvas API)
+        btnCompress.addEventListener('click', async () => {
+            if (isCompressing || pendingFiles.length === 0) return;
+            isCompressing = true; btnCompress.classList.add('loading');
+            results = []; summaryBar.classList.add('hidden');
+
+            // Add loading overlays
+            const cards = fileGrid.querySelectorAll('.file-card');
+            cards.forEach(card => {
+                const preview = card.querySelector('.file-card-preview');
+                const ov = document.createElement('div'); ov.className = 'card-loading-overlay';
+                ov.innerHTML = '<div class="spinner-lg"></div>'; preview.appendChild(ov);
+            });
+
+            try {
+                const quality = currentQuality / 100; // 0.1 - 1.0
+                const compressedBlobs = [];
+
+                for (let i = 0; i < pendingFiles.length; i++) {
+                    const file = pendingFiles[i];
+                    try {
+                        const result = await compressImage(file, i, quality);
+                        results.push(result);
+                        compressedBlobs.push(result);
+                    } catch (err) {
+                        console.error('压缩失败:', file.name, err);
+                        results.push({ id: i, originalName: file.name, error: err.message, success: false });
+                    }
+                }
+
+                // Re-render with comparison
+                fileGrid.querySelectorAll('.card-loading-overlay').forEach(o => o.remove());
+                renderComparison();
+
+                // Summary
+                const success = results.filter(r => r.success);
+                if (success.length > 0) {
+                    updateSummary(success);
+                    showToast('成功压缩 ' + success.length + ' 个文件!', 'success');
+                }
+                if (results.some(r => !r.success)) {
+                    const failed = results.filter(r => !r.success);
+                    failed.forEach(r => showToast('失败: ' + r.originalName + ' - ' + r.error, 'error'));
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('压缩出错: ' + err.message, 'error');
+                fileGrid.querySelectorAll('.card-loading-overlay').forEach(o => o.remove());
+            } finally {
+                isCompressing = false; btnCompress.classList.remove('loading');
+            }
+        });
+
+        async function compressImage(file, id, quality) {
+            // Load image (handle EXIF orientation via CSS/image-orientation approach)
+            const img = await loadImage(file);
+            const origW = img.naturalWidth;
+            const origH = img.naturalHeight;
+
+            // Determine output mime type first
+            let mimeType = 'image/jpeg';
+            let ext = '.jpg';
+            const origExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
+            const origType = (file.type || '').toLowerCase();
+
+            if (currentFormat === 'original') {
+                if (origExt === 'png' || origType.includes('png')) { mimeType = 'image/png'; ext = '.png'; }
+                else if (origExt === 'webp' || origType.includes('webp')) { mimeType = 'image/webp'; ext = '.webp'; }
+                else { mimeType = 'image/jpeg'; ext = '.jpg'; }
+            } else if (currentFormat === 'jpeg') {
+                mimeType = 'image/jpeg'; ext = '.jpg';
+            } else if (currentFormat === 'png') {
+                mimeType = 'image/png'; ext = '.png';
+            } else if (currentFormat === 'webp') {
+                if (!isWebPEncodeSupported()) {
+                    mimeType = 'image/jpeg'; ext = '.jpg';
+                    showToast('浏览器不支持 WebP 编码，已改用 JPG', 'info');
+                } else {
+                    mimeType = 'image/webp'; ext = '.webp';
+                }
+            }
+
+            // Draw to canvas — handle transparency for JPEG output
+            const canvas = document.createElement('canvas');
+            canvas.width = origW;
+            canvas.height = origH;
+            const ctx = canvas.getContext('2d');
+
+            // If output is JPEG (no alpha), fill white background first.
+            // Otherwise transparent PNG pixels turn black.
+            if (mimeType === 'image/jpeg') {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, origW, origH);
+            }
+            ctx.drawImage(img, 0, 0);
+
+            // Compress via toBlob
+            let blob = await canvasToBlob(canvas, mimeType, quality);
+
+            // ---------- Fallback: if PNG output is LARGER than original ----------
+            // Browsers have poor PNG compression; the result can be bigger than the input.
+            // In that case, try JPEG; if that's also larger, return the original file.
+            if (blob.size >= file.size) {
+                if (mimeType === 'image/png') {
+                    // Try JPEG as fallback — redraw with white background
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, origW, origH);
+                    ctx.drawImage(img, 0, 0);
+                    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', quality);
+                    if (jpegBlob.size < file.size) {
+                        blob = jpegBlob;
+                        mimeType = 'image/jpeg';
+                        ext = '.jpg';
+                    }
+                    // else: keep PNG blob, will show "0%" or negative ratio
+                } else if (mimeType === 'image/webp') {
+                    // Try JPEG as fallback
+                    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', quality);
+                    if (jpegBlob.size < file.size) {
+                        blob = jpegBlob;
+                        mimeType = 'image/jpeg';
+                        ext = '.jpg';
+                    }
+                }
+            }
+
+            const compressedUrl = URL.createObjectURL(blob);
+
+            // Get compressed dimensions from the blob
+            const compressedImg = await loadImageFromUrl(compressedUrl);
+            const compW = compressedImg.naturalWidth;
+            const compH = compressedImg.naturalHeight;
+
+            const ratio = file.size > 0 ? Math.round((1 - blob.size / file.size) * 100) : 0;
+            const formatName = mimeType.split('/')[1].toUpperCase();
+
+            return {
+                id, originalName: file.name, originalSize: file.size, compressedSize: blob.size,
+                originalWidth: origW, originalHeight: origH,
+                compressedWidth: compW, compressedHeight: compH,
+                originalFormat: (file.type || origExt).toUpperCase().split('/').pop(),
+                outputFormat: formatName, compressionRatio: ratio,
+                blob, blobUrl: compressedUrl, ext, success: true
+            };
+        }
+
+        function loadImage(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onload = () => resolve(img);
+                    img.onerror = () => reject(new Error('图片加载失败'));
+                    img.src = reader.result;
+                };
+                reader.onerror = () => reject(new Error('文件读取失败'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function loadImageFromUrl(url) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error('加载失败'));
+                img.src = url;
+            });
+        }
+
+        function canvasToBlob(canvas, mimeType, quality) {
+            return new Promise((resolve, reject) => {
+                canvas.toBlob(blob => {
+                    if (blob) resolve(blob);
+                    else reject(new Error('toBlob 失败'));
+                }, mimeType, quality);
+            });
+        }
+
+        function isWebPEncodeSupported() {
+            const c = document.createElement('canvas');
+            return c.toDataURL('image/webp').startsWith('data:image/webp');
+        }
+
+        function renderComparison() {
+            fileGrid.querySelectorAll('.card-loading-overlay').forEach(o => o.remove());
+            const cards = fileGrid.querySelectorAll('.file-card');
+
+            cards.forEach((card, i) => {
+                const result = results.find(r => r.id === i);
+                if (!result || !result.success) {
+                    card.querySelector('.file-card-footer').innerHTML = '<span class="card-status" style="color:var(--danger);">压缩失败</span>';
+                    return;
+                }
+                const preview = card.querySelector('.file-card-preview');
+                const origUrl = previewUrls[i];
+
+                preview.innerHTML = `
+                    <div class="comparison-view" style="width:100%;">
+                        <div class="comparison-pane">
+                            <div class="comparison-label">原始</div>
+                            <img src="${origUrl}" alt="原始">
+                            <div class="comparison-stats">
+                                <div class="size">${formatBytes(result.originalSize)}</div>
+                                <div>${result.originalWidth}×${result.originalHeight} · ${result.originalFormat}</div>
+                            </div>
+                        </div>
+                        <div class="comparison-pane">
+                            <div class="comparison-label">压缩后</div>
+                            <img src="${result.blobUrl}" alt="压缩后">
+                            <div class="comparison-stats">
+                                <div class="size" style="color:var(--green-600);">${formatBytes(result.compressedSize)}</div>
+                                <div>${result.compressedWidth}×${result.compressedHeight} · ${result.outputFormat}</div>
+                            </div>
+                        </div>
+                    </div>`;
+
+                card.querySelector('.file-card-footer').innerHTML = `
+                    <span class="compression-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        减小 ${result.compressionRatio}%
+                    </span>
+                    <button class="btn btn-outline btn-sm" data-action="download" data-idx="${i}">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        下载
+                    </button>`;
+            });
+
+            // Delegate download clicks
+            fileGrid.addEventListener('click', e => {
+                const btn = e.target.closest('[data-action="download"]');
+                if (!btn) return;
+                const idx = parseInt(btn.dataset.idx);
+                const result = results.find(r => r.id === idx);
+                if (result && result.blob) {
+                    downloadBlob(result.blob, getOutputFilename(result.originalName));
+                }
+            });
+        }
+
+        function getOutputFilename(originalName) {
+            const base = originalName.replace(/\.[^.]+$/, '');
+            const fmt = results[0]?.outputFormat?.toLowerCase() || 'jpg';
+            return 'compressed_' + base + '.' + fmt;
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function updateSummary(successResults) {
+            const totalOrig = successResults.reduce((s, r) => s + r.originalSize, 0);
+            const totalComp = successResults.reduce((s, r) => s + r.compressedSize, 0);
+            document.getElementById('sumFiles').textContent = successResults.length;
+            document.getElementById('sumOriginal').textContent = formatBytes(totalOrig);
+            document.getElementById('sumCompressed').textContent = formatBytes(totalComp);
+            document.getElementById('sumSaved').textContent = formatBytes(totalOrig - totalComp);
+            summaryBar.classList.remove('hidden');
+        }
+
+        // Download all as ZIP
+        btnDownloadAll.addEventListener('click', async () => {
+            const success = results.filter(r => r.success);
+            if (success.length === 0) { showToast('没有可下载的文件', 'error'); return; }
+            if (success.length === 1) {
+                downloadBlob(success[0].blob, getOutputFilename(success[0].originalName));
+                return;
+            }
+            if (typeof JSZip === 'undefined') {
+                showToast('JSZip 库加载失败，请刷新页面重试', 'error'); return;
+            }
+            try {
+                btnDownloadAll.classList.add('loading'); btnDownloadAll.disabled = true;
+                const zip = new JSZip();
+                success.forEach(r => {
+                    const fn = getOutputFilename(r.originalName);
+                    zip.file(fn, r.blob);
+                });
+                const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+                downloadBlob(zipBlob, 'compressed-images-' + Date.now() + '.zip');
+                showToast('正在下载 ' + success.length + ' 个文件 (ZIP)', 'success');
+            } catch (err) {
+                showToast('打包失败: ' + err.message, 'error');
+            } finally {
+                btnDownloadAll.classList.remove('loading'); btnDownloadAll.disabled = false;
+            }
+        });
+
+        // Reset
+        btnReset.addEventListener('click', resetAll);
+        btnClear.addEventListener('click', resetAll);
+        function resetAll() {
+            previewUrls.forEach(u => URL.revokeObjectURL(u));
+            results.forEach(r => { if (r.blobUrl) URL.revokeObjectURL(r.blobUrl); });
+            previewUrls = []; pendingFiles = []; results = [];
+            fileGrid.innerHTML = ''; emptyState.classList.remove('hidden');
+            btnCompress.disabled = true; btnClear.style.display = 'none';
+            summaryBar.classList.add('hidden');
+        }
+
+        // Init
+        emptyState.classList.remove('hidden');
+        btnCompress.disabled = true;
+        console.log('✅ 纯前端图片压缩工具已就绪');
+        console.log('   所有处理在浏览器本地完成，不上传任何服务器');
+    })();
+    </script>
+</body>
+</html>
